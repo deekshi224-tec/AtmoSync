@@ -2,6 +2,11 @@
 import pandas as pd
 from pathlib import Path
 
+from environment_checks import (
+    ENVIRONMENT_LIMITS,
+    add_environmental_alerts
+)
+
 BASE_DIR = Path(__file__).resolve().parent
 CSV_FILE = BASE_DIR / "sensor_data.csv"
 
@@ -15,13 +20,6 @@ REQUIRED_COLUMNS = [
 ]
 
 NUMERIC_COLUMNS = ["temperature", "humidity", "vibration"]
-
-# Configurable demonstration limits, not certified storage standards.
-ENVIRONMENT_LIMITS = {
-    "temperature": {"min": 2, "max": 25},
-    "humidity": {"min": 30, "max": 90},
-    "vibration": {"min": 0, "max": 3}
-}
 
 
 def analyze_sensor_data():
@@ -60,9 +58,11 @@ def analyze_sensor_data():
     print(df[REQUIRED_COLUMNS].isnull().sum())
 
     initial_rows = len(df)
+
     df = df.dropna(
         subset=["container_id", "commodity", "timestamp"]
     )
+
     removed_records = initial_rows - len(df)
 
     for column in NUMERIC_COLUMNS:
@@ -82,6 +82,7 @@ def analyze_sensor_data():
     )
 
     print("Invalid sensor records:", int(invalid_records.sum()))
+
     df = df.loc[~invalid_records].copy()
 
     if df.empty:
@@ -98,15 +99,12 @@ def analyze_sensor_data():
     print("\n--- Average Humidity ---")
     print(df.groupby("container_id")["humidity"].mean().round(2))
 
-    # Check each environmental measurement against configured limits.
     print("\n--- Environmental Range Checks ---")
 
-    for column, limits in ENVIRONMENT_LIMITS.items():
-        below_limit = df[column] < limits["min"]
-        above_limit = df[column] > limits["max"]
-        alert = below_limit | above_limit
+    df = add_environmental_alerts(df)
 
-        df[f"{column}_alert"] = alert
+    for column, limits in ENVIRONMENT_LIMITS.items():
+        alert = df[f"{column}_alert"]
 
         print(
             f"{column.title()} alerts: {int(alert.sum())} "
@@ -114,8 +112,9 @@ def analyze_sensor_data():
             f"{limits['min']} to {limits['max']})"
         )
 
-    # Summarize environmental alerts for each container.
-    alert_columns = [f"{column}_alert" for column in NUMERIC_COLUMNS]
+    alert_columns = [
+        f"{column}_alert" for column in NUMERIC_COLUMNS
+    ]
 
     print("\n--- Container-wise Environmental Alerts ---")
     print(
@@ -125,6 +124,7 @@ def analyze_sensor_data():
     )
 
     print("\n--- Overall Environmental Risk ---")
+
     df["total_alerts"] = df[alert_columns].sum(axis=1)
 
     print(
