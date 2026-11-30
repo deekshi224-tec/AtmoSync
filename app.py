@@ -327,6 +327,20 @@ k3.metric("Average climate risk", f"{avg_risk:.0f}/100", "Composite exposure sco
 k4.metric("Cargo exposure value", inr(exposure), "Risk-weighted cargo value")
 k5.metric("Potential value protected", inr(protected), "Illustrative 35% mitigation scenario")
 
+# Environmental alert summary (based on the selected shipment filters)
+temperature_alert_mask = filtered["temperature_c"] > filtered["threshold_temp_c"]
+humidity_alert_mask = filtered["humidity_pct"] > filtered["humidity_threshold_pct"]
+
+temperature_alerts = int(temperature_alert_mask.sum())
+humidity_alerts = int(humidity_alert_mask.sum())
+affected_shipments = int((temperature_alert_mask | humidity_alert_mask).sum())
+
+st.markdown("### Environmental Alert Summary")
+a1, a2, a3 = st.columns(3)
+a1.metric("Temperature Alerts", f"{temperature_alerts:,}")
+a2.metric("Humidity Alerts", f"{humidity_alerts:,}")
+a3.metric("Affected Shipments", f"{affected_shipments:,}")
+
 st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
 tab_overview, tab_shipments, tab_intelligence = st.tabs(["◈  Control tower", "▤  Shipment explorer", "✧  Risk intelligence"])
 
