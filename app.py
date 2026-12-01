@@ -451,4 +451,27 @@ with tab_intelligence:
         opp.update_layout(xaxis_title="Estimated risk points improved", yaxis_title="Shipment", coloraxis_showscale=False, height=340)
         chart_layout(opp, 340)
         st.plotly_chart(opp, width="stretch", config={"displayModeBar":False})
- 
+    with r:
+        st.markdown("**Decision candidates**")
+        for _, row in winners.head(5).iterrows():
+            beneficial = row["risk_improvement"] > 0
+            accent = "alert-low" if beneficial else ""
+            verdict = "Potentially safer" if beneficial else "Validate before rerouting"
+            st.markdown(
+                f"<div class='alert-card {accent}'><div class='alert-title'>{row['shipment_id']} · {verdict}</div><div class='alert-body'>{row['route']}<br>Alt. temperature {row['alt_temp_delta_c']:+.1f} °C · Transit impact {row['alt_delay_delta_h']:+.1f} h · Estimated risk change {row['risk_improvement']:+.0f} pts</div></div>",
+                unsafe_allow_html=True,
+            )
+    st.markdown("---")
+    st.markdown("<div class='section-kicker'>How the prototype scores risk</div>", unsafe_allow_html=True)
+    a, b, c, d = st.columns(4)
+    a.metric("Temperature", "45%", "Weight in composite score")
+    b.metric("Humidity", "30%", "Weight in composite score")
+    c.metric("Rainfall", "15%", "Weight in composite score")
+    d.metric("Transit delay", "10%", "Weight in composite score")
+    st.info("Prototype methodology: the 0–100 score combines threshold exceedance and transit/weather indicators. Thresholds and weights are illustrative defaults; calibrate them by cargo type, packaging, sensor placement and historical quality outcomes before operational use.")
+
+st.markdown(
+    "<div class='footer'>ATMoSYNC · Micro-climate supply chain intelligence &nbsp;|&nbsp; Demo data is synthetic and should not be interpreted as live sensor or weather data. Potential protected value is an illustrative scenario, not a guaranteed saving.</div>",
+    unsafe_allow_html=True,
+)
+
