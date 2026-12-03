@@ -443,6 +443,41 @@ with tab_shipments:
     )
     st.download_button("⬇ Export filtered shipments", data=view.to_csv(index=False).encode("utf-8"), file_name="atmosync_filtered_shipments.csv", mime="text/csv")
 
+    st.markdown("### Environmental Alert Report")
+
+    temperature_alert = view["temperature_c"] > view["threshold_temp_c"]
+    humidity_alert = view["humidity_pct"] > view["humidity_threshold_pct"]
+
+    alert_report = view.loc[
+        temperature_alert | humidity_alert
+    ].copy()
+
+    alert_report["alert_reason"] = alert_report.apply(
+        lambda row: ", ".join(
+            reason for reason, condition in [
+                ("High temperature", row["temperature_c"] > row["threshold_temp_c"]),
+                ("High humidity", row["humidity_pct"] > row["humidity_threshold_pct"])
+            ]
+            if condition
+        ),
+        axis=1
+    )
+
+    st.metric("Shipments with Environmental Alerts", len(alert_report))
+
+    if not alert_report.empty:
+        st.dataframe(alert_report, width="stretch", hide_index=True)
+
+        st.download_button(
+            "Download Environmental Alert Report",
+            data=alert_report.to_csv(index=False).encode("utf-8"),
+            file_name="atmosync_environmental_alert_report.csv",
+            mime="text/csv"
+        )
+    else:
+        st.success("No environmental alerts found in the selected shipments.")
+
+
     st.markdown("---")
     st.markdown("<div class='section-kicker'>Shipment deep dive</div>", unsafe_allow_html=True)
     selected_id = st.selectbox("Choose a shipment", view["shipment_id"].astype(str).tolist() if not view.empty else filtered["shipment_id"].astype(str).tolist())
