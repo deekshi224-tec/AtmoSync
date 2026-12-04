@@ -329,12 +329,26 @@ k5.metric("Potential value protected", inr(protected), "Illustrative 35% mitigat
 
 
 # Environmental alert summary (based on the selected shipment filters)
+
 temperature_alert_mask = filtered["temperature_c"] > filtered["threshold_temp_c"]
 humidity_alert_mask = filtered["humidity_pct"] > filtered["humidity_threshold_pct"]
 
 temperature_alerts = int(temperature_alert_mask.sum())
 humidity_alerts = int(humidity_alert_mask.sum())
 affected_shipments = int((temperature_alert_mask | humidity_alert_mask).sum())
+
+filtered["alert_count"] = (
+    temperature_alert_mask.astype(int)
+    + humidity_alert_mask.astype(int)
+)
+
+filtered["alert_severity"] = "Low"
+filtered.loc[filtered["alert_count"] == 1, "alert_severity"] = "Medium"
+filtered.loc[filtered["alert_count"] >= 2, "alert_severity"] = "High"
+
+high_severity = int((filtered["alert_severity"] == "High").sum())
+medium_severity = int((filtered["alert_severity"] == "Medium").sum())
+low_severity = int((filtered["alert_severity"] == "Low").sum())
 
 total_shipments = len(filtered)
 
@@ -352,6 +366,13 @@ a1.metric("Temperature Alerts", f"{temperature_alerts:,}")
 a2.metric("Humidity Alerts", f"{humidity_alerts:,}")
 a3.metric("Affected Shipments", f"{affected_shipments:,}")
 a4.metric("Total Shipments", f"{total_shipments:,}")
+st.markdown("### Alert Severity Breakdown")
+
+s1, s2, s3 = st.columns(3)
+
+s1.metric("High Severity", f"{high_severity:,}")
+s2.metric("Medium Severity", f"{medium_severity:,}")
+s3.metric("Low Severity", f"{low_severity:,}")
 a5.metric("Environmental Alert Rate", f"{alert_rate:.1f}%")
 
 st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
