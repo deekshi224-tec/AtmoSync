@@ -37,7 +37,36 @@ def generate_sensor_reading(container_id):
         "vibration": round(random.uniform(0.1, 2.0), 2)
     }
 
+def save_reading(reading):
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
 
+    file_exists = CSV_FILE.exists()
+
+    with open(CSV_FILE, "a", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=FIELDNAMES)
+
+        if not file_exists or CSV_FILE.stat().st_size == 0:
+            writer.writeheader()
+
+        writer.writerow(reading)
+
+
+if __name__ == "__main__":
+    print("AtmoSync IoT Simulator Started")
+    print(f"Saving sensor data to: {CSV_FILE}")
+
+    try:
+        while True:
+            for container in CONTAINERS:
+                reading = generate_sensor_reading(container)
+                save_reading(reading)
+
+                print(json.dumps(reading))
+
+            time.sleep(2)
+
+    except KeyboardInterrupt:
+        print("\nSimulator stopped.")
 
 
 
