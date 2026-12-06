@@ -49,5 +49,28 @@ def test_low_humidity_triggers_alert():
 
     assert result["humidity_alert"].iloc[0]
 
+def test_high_vibration_triggers_alert():
+    df = pd.DataFrame({
+        "temperature": [10],
+        "humidity": [60],
+        "vibration": [4]
+    })
 
+    result = add_environmental_alerts(df)
+
+    assert result["vibration_alert"].iloc[0]
+
+
+def test_original_dataframe_is_not_modified():
+    df = pd.DataFrame({
+        "temperature": [30],
+        "humidity": [60],
+        "vibration": [1]
+    })
+
+    original_columns = list(df.columns)
+
+    add_environmental_alerts(df)
+
+    assert list(df.columns) == original_columns
 
