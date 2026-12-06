@@ -446,11 +446,27 @@ with tab_shipments:
     st.markdown("<div class='section-kicker'>Operational detail</div>", unsafe_allow_html=True)
     st.subheader("Shipment register")
     search = st.text_input("Search shipment, route or cargo", placeholder="e.g. ATM-1004, Delhi, Pharmaceuticals")
-    view = filtered.copy()
+    
     if search.strip():
-        term = search.strip().lower()
-        mask = view[["shipment_id", "origin", "destination", "product", "status"]].astype(str).apply(lambda col: col.str.lower().str.contains(term)).any(axis=1)
-        view = view[mask]
+       view = filtered.copy()
+
+if search.strip():
+    term = search.strip().lower()
+    mask = view[["shipment_id", "origin", "destination", "product", "status"]].astype(str).apply(
+        lambda col: col.str.lower().str.contains(term)
+    ).any(axis=1)
+    view = view[mask]
+
+st.markdown("### Filter by Alert Severity")
+
+severity_filter = st.selectbox(
+    "Select severity level",
+    ["All", "High", "Medium", "Low"],
+    key="shipment_severity_filter"
+)
+
+if severity_filter != "All":
+    view = view[view["alert_severity"] == severity_filter]
     show = view[["shipment_id", "route", "product", "status", "temperature_c", "humidity_pct", "rainfall_mm", "transit_hours", "baseline_hours", "risk_score", "risk_level", "exposure_value_inr"]].copy()
     show = show.rename(columns={
         "shipment_id":"Shipment ID", "route":"Route", "product":"Cargo", "status":"Status",
