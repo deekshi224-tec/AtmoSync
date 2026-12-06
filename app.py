@@ -433,127 +433,239 @@ with tab_overview:
     with c2:
         st.markdown("<div class='section-kicker'>Risk composition</div>", unsafe_allow_html=True)
         st.subheader("Shipment risk distribution")
-        risk_counts = filtered["risk_level"].value_counts().reindex(["High", "Moderate", "Low"], fill_value=0).reset_index()
-        risk_counts.columns = ["risk_level", "shipments"]
-        donut = px.pie(risk_counts, names="risk_level", values="shipments", hole=.68,
-                       color="risk_level", color_discrete_map={"High":"#ff737e", "Moderate":"#f4bd66", "Low":"#4bd8be"})
-        donut.update_traces(textinfo="percent+label", textfont_size=11, marker=dict(line=dict(color="#102130", width=3)))
-        donut.update_layout(height=315, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                            font=dict(color="#c5d4dd"), margin=dict(l=8,r=8,t=24,b=8), showlegend=False)
-        st.plotly_chart(donut, width="stretch", config={"displayModeBar": False})
+        risk_counts = (
+            filtered["risk_level"]
+            .value_counts()
+            .reindex(["High", "Moderate", "Low"], fill_value=0)
+            .rename_axis("risk_level")
+            .reset_index(name="shipments")
+        )
+
+        total_risk_shipments = int(risk_counts["shipments"].sum())
+        st.markdown("#### Risk Category Breakdown")
+        rc1, rc2, rc3 = st.columns(3)
+
+        for column, level in zip(
+            [rc1, rc2, rc3],
+            ["High", "Moderate", "Low"],
+        ):
+            count = int(
+                risk_counts.loc[
+                    risk_counts["risk_level"] == level, "shipments"
+                ].sum()
+            )
+            percentage = (
+                count / total_risk_shipments * 100
+                if total_risk_shipments > 0
+                else 0
+            )
+            column.metric(f"{level} Risk", f"{count:,}", f"{percentage:.1f}%")
+
+        donut = px.pie(
+            risk_counts,
+            names="risk_level",
+            values="shipments",
+            hole=0.68,
+            color="risk_level",
+            color_discrete_map={
+                "High": "#ff737e",
+                "Moderate": "#f4bd66",
+                "Low": "#4bd8be",
+            },
+        )
+        donut.update_traces(
+            textinfo="percent+label",
+            textfont_size=11,
+            marker=dict(line=dict(color="#102130", width=3)),
+        )
+        donut.update_layout(
+            height=315,
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
+            font=dict(color="#c5d4dd"),
+            margin=dict(l=8, r=8, t=24, b=8),
+            showlegend=False,
+        )
+        st.plotly_chart(
+            donut,
+            width="stretch",
+            config={"displayModeBar": False},
+        )
+
 
 with tab_shipments:
-    st.markdown("<div class='section-kicker'>Operational detail</div>", unsafe_allow_html=True)
-    st.subheader("Shipment register")
-    search = st.text_input("Search shipment, route or cargo", placeholder="e.g. ATM-1004, Delhi, Pharmaceuticals")
-    
-    if search.strip():
-       view = filtered.copy()
-
-if search.strip():
-    term = search.strip().lower()
-    mask = view[["shipment_id", "origin", "destination", "product", "status"]].astype(str).apply(
-        lambda col: col.str.lower().str.contains(term)
-    ).any(axis=1)
-    view = view[mask]
-
-st.markdown("### Filter by Alert Severity")
-
-severity_filter = st.selectbox(
-    "Select severity level",
-    ["All", "High", "Medium", "Low"],
-    key="shipment_severity_filter"
-)
-
-if severity_filter != "All":
-    view = view[view["alert_severity"] == severity_filter]
-    show = view[["shipment_id", "route", "product", "status", "temperature_c", "humidity_pct", "rainfall_mm", "transit_hours", "baseline_hours", "risk_score", "risk_level", "exposure_value_inr"]].copy()
-    show = show.rename(columns={
-        "shipment_id":"Shipment ID", "route":"Route", "product":"Cargo", "status":"Status",
-        "temperature_c":"Temp °C", "humidity_pct":"Humidity %", "rainfall_mm":"Rain mm",
-        "transit_hours":"Transit h", "baseline_hours":"Baseline h", "risk_score":"Risk /100",
-        "risk_level":"Risk band", "exposure_value_inr":"Exposure ₹",
-    })
-    st.dataframe(
-        show.style.format({"Temp °C":"{:.1f}", "Humidity %":"{:.1f}", "Rain mm":"{:.1f}", "Transit h":"{:.1f}", "Baseline h":"{:.1f}", "Exposure ₹":"₹{:,.0f}"}),
-        width="stretch", hide_index=True, height=420,
+    st.markdown(
+        "<div class='section-kicker'>Operational detail</div>",
+        unsafe_allow_html=True,
     )
-    st.download_button("⬇ Export filtered shipments", data=view.to_csv(index=False).encode("utf-8"), file_name="atmosync_filtered_shipments.csv", mime="text/csv")
+    st.subheader("Shipment register")
+    search = st.text_input(
+        "Search shipment, route or cargo",
+        placeholder="e.g. ATM-1004, Delhi, Pharmaceuticals",
+    )
+
+    view = filtered.copy()
+    if search.strip():
+        term = search.strip().lower()
+        search_columns = ["shipment_id", "origin", "destination", "product", "status"]
+        mask = (
+            view[search_columns]
+            .astype(str)
+            .apply(lambda col: col.str.lower().str.contains(term, na=False))
+            .any(axis=1)
+        )
+        view = view[mask]
+
+    st.markdown("### Filter by Alert Severity")
+    severity_filter = st.selectbox(
+        "Select severity level",
+        ["All", "High", "Medium", "Low"],
+        key="shipment_severity_filter",
+    )
+
+    if severity_filter != "All":
+        view = view[view["alert_severity"] == severity_filter]
+
+    display_columns = [
+        "shipment_id", "route", "product", "status",
+        "temperature_c", "humidity_pct", "rainfall_mm",
+        "transit_hours", "baseline_hours", "risk_score",
+        "risk_level", "exposure_value_inr",
+    ]
+    show = view[display_columns].copy()
+    show = show.rename(
+        columns={
+            "shipment_id": "Shipment ID",
+            "route": "Route",
+            "product": "Cargo",
+            "status": "Status",
+            "temperature_c": "Temp °C",
+            "humidity_pct": "Humidity %",
+            "rainfall_mm": "Rain mm",
+            "transit_hours": "Transit h",
+            "baseline_hours": "Baseline h",
+            "risk_score": "Risk /100",
+            "risk_level": "Risk band",
+            "exposure_value_inr": "Exposure ₹",
+        }
+    )
+    st.dataframe(
+        show.style.format(
+            {
+                "Temp °C": "{:.1f}",
+                "Humidity %": "{:.1f}",
+                "Rain mm": "{:.1f}",
+                "Transit h": "{:.1f}",
+                "Baseline h": "{:.1f}",
+                "Exposure ₹": "₹{:,.0f}",
+            }
+        ),
+        width="stretch",
+        hide_index=True,
+        height=420,
+    )
+    st.download_button(
+        "⬇ Export filtered shipments",
+        data=view.to_csv(index=False).encode("utf-8"),
+        file_name="atmosync_filtered_shipments.csv",
+        mime="text/csv",
+    )
 
     st.markdown("### Environmental Alert Report")
-
     temperature_alert = view["temperature_c"] > view["threshold_temp_c"]
     humidity_alert = view["humidity_pct"] > view["humidity_threshold_pct"]
-
-    alert_report = view.loc[
-        temperature_alert | humidity_alert
-    ].copy()
+    alert_report = view.loc[temperature_alert | humidity_alert].copy()
 
     alert_report["alert_reason"] = alert_report.apply(
         lambda row: ", ".join(
-            reason for reason, condition in [
+            reason
+            for reason, condition in [
                 ("High temperature", row["temperature_c"] > row["threshold_temp_c"]),
-                ("High humidity", row["humidity_pct"] > row["humidity_threshold_pct"])
+                ("High humidity", row["humidity_pct"] > row["humidity_threshold_pct"]),
             ]
             if condition
         ),
-        axis=1
+        axis=1,
     )
 
-   
-st.metric("Shipments with Environmental Alerts", len(alert_report))
+    st.metric("Shipments with Environmental Alerts", len(alert_report))
+    if not alert_report.empty:
+        high_alerts = int((alert_report["alert_severity"] == "High").sum())
+        medium_alerts = int((alert_report["alert_severity"] == "Medium").sum())
 
-if not alert_report.empty:
+        st.markdown("#### Alert Severity in Report")
+        r1, r2 = st.columns(2)
+        r1.metric("High Severity Alerts", high_alerts)
+        r2.metric("Medium Severity Alerts", medium_alerts)
 
-    high_alerts = int(
-        (alert_report["alert_severity"] == "High").sum()
-    )
-    medium_alerts = int(
-        (alert_report["alert_severity"] == "Medium").sum()
-    )
-
-    st.markdown("#### Alert Severity in Report")
-
-    r1, r2 = st.columns(2)
-
-    r1.metric("High Severity Alerts", high_alerts)
-    r2.metric("Medium Severity Alerts", medium_alerts)
-
-    st.dataframe(
-        alert_report,
-        width="stretch",
-        hide_index=True
-    )
-
-    st.download_button(
-        "Download Environmental Alert Report",
-        data=alert_report.to_csv(index=False).encode("utf-8"),
-        file_name="atmosync_environmental_alert_report.csv",
-        mime="text/csv"
-    )
-else:
-    st.success("No environmental alerts found in the selected shipments.")
-
-        
+        st.dataframe(alert_report, width="stretch", hide_index=True)
+        st.download_button(
+            "Download Environmental Alert Report",
+            data=alert_report.to_csv(index=False).encode("utf-8"),
+            file_name="atmosync_environmental_alert_report.csv",
+            mime="text/csv",
+        )
+    else:
+        st.success("No environmental alerts found in the selected shipments.")
 
     st.markdown("---")
-    st.markdown("<div class='section-kicker'>Shipment deep dive</div>", unsafe_allow_html=True)
-    selected_id = st.selectbox("Choose a shipment", view["shipment_id"].astype(str).tolist() if not view.empty else filtered["shipment_id"].astype(str).tolist())
+    st.markdown(
+        "<div class='section-kicker'>Shipment deep dive</div>",
+        unsafe_allow_html=True,
+    )
+    shipment_options = (
+        view["shipment_id"].astype(str).tolist()
+        if not view.empty
+        else filtered["shipment_id"].astype(str).tolist()
+    )
+    selected_id = st.selectbox("Choose a shipment", shipment_options)
     selected = data[data["shipment_id"].astype(str) == str(selected_id)].iloc[0]
+
     d1, d2, d3, d4 = st.columns(4)
     d1.metric("Climate risk", f"{int(selected['risk_score'])}/100", selected["risk_level"])
-    d2.metric("Temperature", f"{selected['temperature_c']:.1f} °C", f"Limit {selected['threshold_temp_c']:.1f} °C")
-    d3.metric("Humidity", f"{selected['humidity_pct']:.1f}%", f"Limit {selected['humidity_threshold_pct']:.0f}%")
-    d4.metric("Transit variance", f"{selected['delay_hours']:.1f} h", "Above baseline" if selected["delay_hours"] > 0 else "Within baseline")
+    d2.metric(
+        "Temperature",
+        f"{selected['temperature_c']:.1f} °C",
+        f"Limit {selected['threshold_temp_c']:.1f} °C",
+    )
+    d3.metric(
+        "Humidity",
+        f"{selected['humidity_pct']:.1f}%",
+        f"Limit {selected['humidity_threshold_pct']:.0f}%",
+    )
+    d4.metric(
+        "Transit variance",
+        f"{selected['delay_hours']:.1f} h",
+        "Above baseline" if selected["delay_hours"] > 0 else "Within baseline",
+    )
 
     telem = make_telemetry(selected)
     trend = go.Figure()
-    trend.add_trace(go.Scatter(x=telem["time"], y=telem["temperature_c"], name="Temperature", mode="lines", line=dict(color="#58c8ff", width=2.5), fill="tozeroy", fillcolor="rgba(88,200,255,.06)"))
-    trend.add_hline(y=float(selected["threshold_temp_c"]), line_dash="dot", line_color="#f4bd66", annotation_text="Temperature limit", annotation_position="top left")
+    trend.add_trace(
+        go.Scatter(
+            x=telem["time"],
+            y=telem["temperature_c"],
+            name="Temperature",
+            mode="lines",
+            line=dict(color="#58c8ff", width=2.5),
+            fill="tozeroy",
+            fillcolor="rgba(88,200,255,.06)",
+        )
+    )
+    trend.add_hline(
+        y=float(selected["threshold_temp_c"]),
+        line_dash="dot",
+        line_color="#f4bd66",
+        annotation_text="Temperature limit",
+        annotation_position="top left",
+    )
     trend.update_layout(yaxis_title="Temperature (°C)", xaxis_title="", height=290)
     chart_layout(trend, 290)
     st.plotly_chart(trend, width="stretch", config={"displayModeBar": False})
-    st.caption("Illustrative 24-hour trace generated around the latest reading. Connect actual IoT telemetry to replace this demo series.")
+    st.caption(
+        "Illustrative 24-hour trace generated around the latest reading. "
+        "Connect actual IoT telemetry to replace this demo series."
+    )
 
 with tab_intelligence:
     st.markdown("<div class='section-kicker'>Micro-climate arbitrage</div>", unsafe_allow_html=True)
