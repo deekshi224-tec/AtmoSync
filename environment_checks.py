@@ -7,6 +7,7 @@ ENVIRONMENT_LIMITS = {
     "vibration": {"min": 0, "max": 3}
 }
 
+
 def add_environmental_alerts(df):
     df = df.copy()
 
@@ -37,3 +38,16 @@ def classify_alert_severity(df):
 
     return df
 
+
+def add_environmental_excess(df):
+    df = df.copy()
+
+    df["temperature_excess_c"] = (
+        df["temperature_c"] - df["threshold_temp_c"]
+    ).clip(lower=0).round(1)
+
+    df["humidity_excess_pct"] = (
+        df["humidity_pct"] - df["humidity_threshold_pct"]
+    ).clip(lower=0).round(1)
+
+    return df
