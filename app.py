@@ -591,14 +591,37 @@ with tab_shipments:
 
     alert_report = add_environmental_excess(alert_report)
     st.metric("Shipments with Environmental Alerts", len(alert_report))
-    if not alert_report.empty:
-        high_alerts = int((alert_report["alert_severity"] == "High").sum())
-        medium_alerts = int((alert_report["alert_severity"] == "Medium").sum())
 
+    if not alert_report.empty:
+        high_alerts = int(
+            (alert_report["alert_severity"] == "High").sum()
+        )
+        medium_alerts = int(
+            (alert_report["alert_severity"] == "Medium").sum()
+        )
+
+        temperature_alert_count = int(
+            (
+                alert_report["temperature_c"]
+                > alert_report["threshold_temp_c"]
+            ).sum()
+        )
+
+        humidity_alert_count = int(
+            (
+                alert_report["humidity_pct"]
+                > alert_report["humidity_threshold_pct"]
+            ).sum()
+        )
         st.markdown("#### Alert Severity in Report")
         r1, r2 = st.columns(2)
         r1.metric("High Severity Alerts", high_alerts)
         r2.metric("Medium Severity Alerts", medium_alerts)
+
+        st.markdown("#### Environmental Alert Breakdown")
+        c1, c2 = st.columns(2)
+        c1.metric("High Temperature Alerts", temperature_alert_count)
+        c2.metric("High Humidity Alerts", humidity_alert_count)
 
         st.dataframe(alert_report, width="stretch", hide_index=True)
         st.download_button(
