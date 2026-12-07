@@ -589,6 +589,13 @@ with tab_shipments:
     )
 
     st.metric("Shipments with Environmental Alerts", len(alert_report))
+    alert_report["temperature_excess_c"] = (
+        alert_report["temperature_c"] - alert_report["threshold_temp_c"]
+    ).clip(lower=0).round(1)
+
+    alert_report["humidity_excess_pct"] = (
+        alert_report["humidity_pct"] - alert_report["humidity_threshold_pct"]
+    ).clip(lower=0).round(1)
     if not alert_report.empty:
         high_alerts = int((alert_report["alert_severity"] == "High").sum())
         medium_alerts = int((alert_report["alert_severity"] == "Medium").sum())
