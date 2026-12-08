@@ -62,3 +62,61 @@ def test_environmental_excess_calculations():
 
     assert "temperature_excess_c" not in df.columns
     assert "humidity_excess_pct" not in df.columns
+
+def test_values_at_exact_environmental_limits():
+    df = pd.DataFrame({
+        "temperature": [2, 25],
+        "humidity": [30, 90],
+        "vibration": [0, 3]
+    })
+
+    result = add_environmental_alerts(df)
+
+    assert result["temperature_alert"].tolist() == [False, False]
+    assert result["humidity_alert"].tolist() == [False, False]
+    assert result["vibration_alert"].tolist() == [False, False]
+
+
+def test_values_below_environmental_limits():
+    df = pd.DataFrame({
+        "temperature": [1],
+        "humidity": [20],
+        "vibration": [-1]
+    })
+
+    result = add_environmental_alerts(df)
+
+    assert result.iloc[0]["temperature_alert"]
+    assert result.iloc[0]["humidity_alert"]
+    assert result.iloc[0]["vibration_alert"]
+
+
+def test_severity_classification_for_multiple_rows():
+    df = pd.DataFrame({
+        "temperature": [20, 30, 30, 20],
+        "humidity": [50, 50, 95, 50],
+        "vibration": [1, 1, 1, 4]
+    })
+
+    result = classify_alert_severity(add_environmental_alerts(df))
+
+    assert result["alert_count"].tolist() == [0, 1, 2, 1]
+    assert result["alert_severity"].tolist() == [
+        "Low", "Medium", "High", "Medium"
+    ]
+
+
+def test_environmental_alerts_preserve_original_dataframe():
+    df = pd.DataFrame({
+        "temperature": [30],
+        "humidity": [50],
+        "vibration": [1]
+    })
+
+    original_columns = df.columns.tolist()
+
+    result = add_environmental_alerts(df)
+
+    assert df.columns.tolist() == original_columns
+    assert "temperature_alert" not in df.columns
+    assert "temperature_alert" in result.columns
