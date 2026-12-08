@@ -120,3 +120,33 @@ def test_environmental_alerts_preserve_original_dataframe():
     assert df.columns.tolist() == original_columns
     assert "temperature_alert" not in df.columns
     assert "temperature_alert" in result.columns
+def test_custom_alert_columns():
+    df = pd.DataFrame({
+        "temperature_alert": [True, False, True],
+        "humidity_alert": [False, True, True]
+    })
+
+    result = classify_alert_severity(
+        df,
+        alert_columns=["temperature_alert", "humidity_alert"]
+    )
+
+    assert result["alert_count"].tolist() == [1, 1, 2]
+    assert result["alert_severity"].tolist() == [
+        "Medium", "Medium", "High"
+    ]
+
+
+def test_missing_alert_columns():
+    df = pd.DataFrame({
+        "temperature_alert": [True]
+    })
+
+    try:
+        classify_alert_severity(
+            df,
+            alert_columns=["temperature_alert", "humidity_alert"]
+        )
+        assert False, "Expected ValueError"
+    except ValueError as error:
+        assert "humidity_alert" in str(error)

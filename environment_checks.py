@@ -20,16 +20,32 @@ def add_environmental_alerts(df):
     return df
 
 
-def classify_alert_severity(df):
+def classify_alert_severity(df, alert_columns=None):
     df = df.copy()
 
-    alert_columns = [
-        "temperature_alert",
-        "humidity_alert",
-        "vibration_alert"
+    if alert_columns is None:
+        alert_columns = [
+            "temperature_alert",
+            "humidity_alert",
+            "vibration_alert"
+        ]
+
+    missing_columns = [
+        column for column in alert_columns
+        if column not in df.columns
     ]
 
-    df["alert_count"] = df[alert_columns].sum(axis=1)
+    if missing_columns:
+        raise ValueError(
+            f"Missing alert columns: {missing_columns}"
+        )
+
+    df["alert_count"] = (
+        df[alert_columns]
+        .fillna(False)
+        .astype(bool)
+        .sum(axis=1)
+    )
 
     df["alert_severity"] = "Low"
 
