@@ -65,4 +65,75 @@ def analyze_sensor_data():
 
     removed_records = initial_rows - len(df)
 
-    
+    for column in NUMERIC_COLUMNS:
+        if df[column].notna().any():
+            median_value = df[column].median()
+            df[column] = df[column].fillna(median_value)
+
+    print("\n--- Missing Value Handling ---")
+    print("Records removed:", removed_records)
+    print("Remaining missing sensor values:")
+    print(df[NUMERIC_COLUMNS].isnull().sum())
+
+    invalid_records = (
+        ~df["humidity"].between(0, 100)
+        | (df["vibration"] < 0)
+        | ~df["temperature"].between(-50, 100)
+    )
+
+    print("Invalid sensor records:", int(invalid_records.sum()))
+
+    df = df.loc[~invalid_records].copy()
+
+    if df.empty:
+        print("No valid sensor readings available.")
+        return
+
+    print("\n--- Valid Sensor Data ---")
+    print("Valid readings:", len(df))
+    print("Containers:", df["container_id"].nunique())
+
+    print("\n--- Average Temperature ---")
+    print(df.groupby("container_id")["temperature"].mean().round(2))
+
+    print("\n--- Average Humidity ---")
+    print(df.groupby("container_id")["humidity"].mean().round(2))
+
+    print("\n--- Environmental Range Checks ---")
+
+    df = add_environmental_alerts(df)
+
+    for column, limits in ENVIRONMENT_LIMITS.items():
+        alert = df[f"{column}_alert"]
+
+        print(
+            f"{column.title()} alerts: {int(alert.sum())} "
+            f"(allowed demonstration range: "
+            f"{limits['min']} to {limits['max']})"
+        )
+
+    alert_columns = [
+        f"{column}_alert" for column in NUMERIC_COLUMNS
+    ]
+
+    print("\n--- Container-wise Environmental Alerts ---")
+    print(
+        df.groupby("container_id")[alert_columns]
+        .sum()
+        .astype(int)
+    )
+
+    print("\n--- Overall Environmental Risk ---")
+
+    df["total_alerts"] = df[alert_columns].sum(axis=1)
+
+    print(
+        df.groupby("container_id")["total_alerts"]
+        .sum()
+        .astype(int)
+    )
+
+
+if __name__ == "__main__":
+    analyze_sensor_data()
+
