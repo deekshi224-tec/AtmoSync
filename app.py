@@ -640,6 +640,11 @@ with tab_shipments:
         medium_alerts = int(
             (alert_report["alert_severity"] == "Medium").sum()
         )
+        total_alerts = len(alert_report)
+
+        high_alert_rate = (high_alerts / total_alerts) * 100
+        medium_alert_rate = (medium_alerts / total_alerts) * 100
+
 
         temperature_alert_count = int(
             (
@@ -656,8 +661,17 @@ with tab_shipments:
         )
         st.markdown("#### Alert Severity in Report")
         r1, r2 = st.columns(2)
-        r1.metric("High Severity Alerts", high_alerts)
-        r2.metric("Medium Severity Alerts", medium_alerts)
+        r1.metric(
+            "High Severity Alerts",
+            high_alerts,
+            f"{high_alert_rate:.1f}% of alerts",
+        )
+
+        r2.metric(
+            "Medium Severity Alerts",
+            medium_alerts,
+            f"{medium_alert_rate:.1f}% of alerts",
+        )
 
         st.markdown("#### Environmental Alert Breakdown")
         c1, c2 = st.columns(2)
