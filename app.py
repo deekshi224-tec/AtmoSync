@@ -362,7 +362,23 @@ filtered["alert_severity"] = severity_data["alert_severity"]
 high_severity = int((filtered["alert_severity"] == "High").sum())
 medium_severity = int((filtered["alert_severity"] == "Medium").sum())
 low_severity = int((filtered["alert_severity"] == "Low").sum())
+high_severity_rate = (
+    (high_severity / total_shipments) * 100
+    if total_shipments > 0
+    else 0
+)
 
+medium_severity_rate = (
+    (medium_severity / total_shipments) * 100
+    if total_shipments > 0
+    else 0
+)
+
+low_severity_rate = (
+    (low_severity / total_shipments) * 100
+    if total_shipments > 0
+    else 0
+)
 total_shipments = len(filtered)
 
 alert_rate = (
@@ -383,9 +399,23 @@ st.markdown("### Alert Severity Breakdown")
 
 s1, s2, s3 = st.columns(3)
 
-s1.metric("High Severity", f"{high_severity:,}")
-s2.metric("Medium Severity", f"{medium_severity:,}")
-s3.metric("Low Severity", f"{low_severity:,}")
+s1.metric(
+    "High Severity",
+    f"{high_severity:,}",
+    f"{high_severity_rate:.1f}% of shipments",
+)
+
+s2.metric(
+    "Medium Severity",
+    f"{medium_severity:,}",
+    f"{medium_severity_rate:.1f}% of shipments",
+)
+
+s3.metric(
+    "Low Severity",
+    f"{low_severity:,}",
+    f"{low_severity_rate:.1f}% of shipments",
+)
 a5.metric("Environmental Alert Rate", f"{alert_rate:.1f}%")
 
 st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
