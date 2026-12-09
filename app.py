@@ -8,7 +8,10 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
-from environment_checks import add_environmental_excess
+from environment_checks import (
+    add_environmental_excess,
+    classify_alert_severity,
+)
 
 
 # -----------------------------------------------------------------------------
@@ -338,15 +341,24 @@ temperature_alerts = int(temperature_alert_mask.sum())
 humidity_alerts = int(humidity_alert_mask.sum())
 affected_shipments = int((temperature_alert_mask | humidity_alert_mask).sum())
 
-filtered["alert_count"] = (
-    temperature_alert_mask.astype(int)
-    + humidity_alert_mask.astype(int)
+severity_data = pd.DataFrame(
+    {
+        "temperature_alert": temperature_alert_mask,
+        "humidity_alert": humidity_alert_mask,
+    },
+    index=filtered.index,
 )
 
-filtered["alert_severity"] = "Low"
-filtered.loc[filtered["alert_count"] == 1, "alert_severity"] = "Medium"
-filtered.loc[filtered["alert_count"] >= 2, "alert_severity"] = "High"
+severity_data = classify_alert_severity(
+    severity_data,
+    alert_columns=[
+        "temperature_alert",
+        "humidity_alert",
+    ],
+)
 
+filtered["alert_count"] = severity_data["alert_count"]
+filtered["alert_severity"] = severity_data["alert_severity"]
 high_severity = int((filtered["alert_severity"] == "High").sum())
 medium_severity = int((filtered["alert_severity"] == "Medium").sum())
 low_severity = int((filtered["alert_severity"] == "Low").sum())
