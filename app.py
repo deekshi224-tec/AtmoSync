@@ -359,37 +359,49 @@ severity_data = classify_alert_severity(
 
 filtered["alert_count"] = severity_data["alert_count"]
 filtered["alert_severity"] = severity_data["alert_severity"]
+
+# Calculate total shipments before calculating percentages
+total_shipments = len(filtered)
+
+# Count shipments by severity
 high_severity = int((filtered["alert_severity"] == "High").sum())
 medium_severity = int((filtered["alert_severity"] == "Medium").sum())
 low_severity = int((filtered["alert_severity"] == "Low").sum())
+
+# Calculate severity percentages
 high_severity_rate = (
     (high_severity / total_shipments) * 100
-    if total_shipments > 0
-    else 0
+    if total_shipments > 0 else 0
 )
 
 medium_severity_rate = (
     (medium_severity / total_shipments) * 100
-    if total_shipments > 0
-    else 0
+    if total_shipments > 0 else 0
 )
 
 low_severity_rate = (
     (low_severity / total_shipments) * 100
-    if total_shipments > 0
-    else 0
+    if total_shipments > 0 else 0
 )
-total_shipments = len(filtered)
 
+
+# Calculate environmental alert rate
 alert_rate = (
     (affected_shipments / total_shipments) * 100
-    if total_shipments > 0
-    else 0
+    if total_shipments > 0 else 0
 )
 
 st.markdown("### Environmental Alert Summary")
 
 a1, a2, a3, a4, a5 = st.columns(5)
+
+a1.metric("Temperature Alerts", f"{temperature_alerts:,}")
+a2.metric("Humidity Alerts", f"{humidity_alerts:,}")
+a3.metric("Affected Shipments", f"{affected_shipments:,}")
+a4.metric("Total Shipments", f"{total_shipments:,}")
+a5.metric("Environmental Alert Rate", f"{alert_rate:.1f}%")
+
+st.markdown("### Alert Severity Breakdown")
 
 a1.metric("Temperature Alerts", f"{temperature_alerts:,}")
 a2.metric("Humidity Alerts", f"{humidity_alerts:,}")
