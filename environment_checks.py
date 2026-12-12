@@ -41,11 +41,12 @@ def classify_alert_severity(df, alert_columns=None):
         )
 
     df["alert_count"] = (
-        df[alert_columns]
-        .fillna(False)
-        .astype(bool)
-        .sum(axis=1)
-    )
+    df[alert_columns]
+    .astype("boolean")
+    .fillna(False)
+    .astype(bool)
+    .sum(axis=1)
+)
 
     df["alert_severity"] = "Low"
 

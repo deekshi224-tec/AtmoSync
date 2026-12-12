@@ -198,3 +198,45 @@ def test_dashboard_severity_both_alerts():
 
     assert result.iloc[0]["alert_count"] == 2
     assert result.iloc[0]["alert_severity"] == "High"
+def test_missing_environmental_columns():
+    df = pd.DataFrame({
+        "temperature": [20],
+        "humidity": [50],
+    })
+
+    try:
+        add_environmental_alerts(df)
+        assert False, "Expected KeyError"
+    except KeyError as error:
+        assert "vibration" in str(error)
+
+
+def test_missing_alert_values_are_handled():
+    df = pd.DataFrame({
+        "temperature_alert": [True, False],
+        "humidity_alert": [None, None],
+    })
+
+    result = classify_alert_severity(
+        df,
+        alert_columns=["temperature_alert", "humidity_alert"],
+    )
+
+    assert result["alert_count"].tolist() == [1, 0]
+    assert result["alert_severity"].tolist() == ["Medium", "Low"]
+
+
+def test_empty_dataframe():
+    df = pd.DataFrame({
+        "temperature_alert": pd.Series(dtype=bool),
+        "humidity_alert": pd.Series(dtype=bool),
+    })
+
+    result = classify_alert_severity(
+        df,
+        alert_columns=["temperature_alert", "humidity_alert"],
+    )
+
+    assert result.empty
+    assert "alert_count" in result.columns
+    assert "alert_severity" in result.columns
